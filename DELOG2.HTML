@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Monitoramento SEMAT - Rastreabilidade Advanced</title>
+    <style>
+        :root {
+            --pedido: #3498db; --armazem: #f1c40f; --conferencia: #9b59b6; --expedicao: #e67e22; --finalizado: #2ecc71;
+            --cor-armz01: #e3f2fd; --cor-armz02: #fff3e0; --cor-armz03: #f3e5f5; --cor-inflamavel: #ffebee; --cor-cartao: #e8f5e9;
+        }
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; margin: 0; padding: 10px; }
+        
+        /* Ajuste do Header para Centralizar o Título */
+        .header { 
+            display: grid; 
+            grid-template-columns: 1fr auto 1fr; 
+            align-items: center; 
+            background: white; 
+            padding: 15px 25px; 
+            border-radius: 10px; 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05); 
+            margin-bottom: 15px; 
+        }
+        
+        #main-title { 
+            grid-column: 2; 
+            margin:0; 
+            font-size: 26px; /* Aumentado de 20px para 26px */
+            font-weight: 900; 
+            color: #2c3e50; 
+            text-transform: uppercase; 
+            letter-spacing: 1px;
+        }
+
+        .controls-left { justify-self: start; display: flex; gap: 10px; align-items: center; }
+        .controls-right { justify-self: end; display: flex; gap: 10px; align-items: center; }
+
+        .btn-main { background: #2c3e50; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        
+        .kanban-board { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; }
+        .column { background: #ebedef; border-radius: 8px; min-width: 320px; flex: 1; min-height: 80vh; }
+        .column-header { padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; color: white; border-radius: 8px 8px 0 0; }
+        
+        #PEDIDO .column-header { background-color: var(--pedido); }
+        #ARMAZEM .column-header { background-color: var(--armazem); color: #333; }
+        #CONFERENCIA .column-header { background-color: var(--conferencia); }
+        #EXPEDICAO .column-header { background-color: var(--expedicao); }
+        #FINALIZADO .column-header { background-color: var(--finalizado); }
+
+        .count { font-weight: bold; background: rgba(255,255,255,0.3); padding: 1px 8px; border-radius: 10px; font-size: 11px; }
+        .cards-container { padding: 6px; min-height: 150px; }
+
+        .card { background: white; border-radius: 6px; padding: 10px; margin-bottom: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); cursor: grab; border-left: 5px solid #ddd; position: relative; transition: 0.3s; }
+        .card[data-sub="ARMZ 01"] { background-color: var(--cor-armz01); }
+        .card[data-sub="ARMZ 02"] { background-color: var(--cor-armz02); }
+        .card[data-sub="ARMZ 03"] { background-color: var(--cor-armz03); }
+        .card[data-sub="INFLAMÁVEL"] { background-color: var(--cor-inflamavel); }
+        .card[data-sub="CARTÃO"] { background-color: var(--cor-cartao); }
+        .card.lido { background-color: #d4edda !important; border-right: 8px solid #28a745; }
+
+        .btn-delete { position: absolute; top: 4px; right: 4px; background: none; border: none; color: #e74c3c; cursor: pointer; font-size: 12px; }
+        .urgente { color: #e74c3c; font-weight: bold; text-transform: uppercase; }
+
+        .card-dest-row { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+        .dest-info { font-size: 16px; font-weight: 800; color: #2c3e50; text-transform: uppercase; }
+        .sub-tag { background: #34495e; color: white; font-size: 11px; padding: 2px 6px; border-radius: 3px; font-weight: bold; }
+
+        .card-op-row { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
+        .avatar { font-size: 20px; flex-shrink: 0; }
+        .op-nome { font-size: 14px; font-weight: 700; color: #2980b9; text-transform: uppercase; }
+        .edit-link { font-size: 12px; cursor: pointer; text-decoration: none; margin-left: 5px; }
+
+        .obs-container { font-size: 10px; margin: 4px 0; background: rgba(255,255,255,0.4); padding: 4px; border-radius: 4px; border: 1px solid rgba(0,0,0,0.05); }
+        .history-box { margin-top: 4px; padding: 4px; background: rgba(255,255,255,0.5); border-radius: 4px; font-size: 9px; }
+        .history-items { max-height: 45px; overflow-y: auto; }
+        
+        .doc-link { color: #2980b9; text-decoration: none; font-weight: bold; font-size: 10px; display: block; margin: 4px 0; border: 1px dashed; padding: 4px; text-align: center; background: white; border-radius: 4px; }
+        
+        .card-actions { display: flex; gap: 5px; margin-top: 5px; }
+        .btn-step { flex: 1; border: none; padding: 6px; border-radius: 4px; cursor: pointer; font-size: 10px; font-weight: bold; color: white; }
+        .btn-back { background: #7f8c8d; }
+        .btn-next { background: #2c3e50; }
+        
+        .modal { display:none; position:fixed; z-index:100; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); }
+        .modal-content { background:white; margin:10% auto; padding:20px; border-radius:10px; width:320px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+        .modal-content input, .modal-content select { width:100%; margin-bottom:10px; padding:10px; box-sizing:border-box; border: 1px solid #ddd; border-radius: 5px; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div class="controls-left">
+            <button id="btn-mute" onclick="toggleMute()" style="background:none; border:none; cursor:pointer; font-size:18px;">🔊</button>
+            <button class="btn-main" onclick="toggleModal('modalCadastro', true)">➕ NOVO REGISTRO</button>
+        </div>
+        
+        <h2 id="main-title">PEDIDOS DE MATERIAL SEMAT</h2>
+        
+        <div class="controls-right">
+            <button onclick="exportarRelatorio()" style="background:none; border:none; cursor:pointer; font-size: 24px;">📊</button>
+        </div>
+    </div>
+
+    <div class="kanban-board">
+        <div class="column" id="PEDIDO"><div class="column-header"><h3>PEDIDO</h3> <span class="count" id="c-PEDIDO">0</span></div><div class="cards-container"></div></div>
+        <div class="column" id="ARMAZEM"><div class="column-header"><h3>ARMAZÉM</h3> <span class="count" id="c-ARMAZEM">0</span></div><div class="cards-container"></div></div>
+        <div class="column" id="CONFERENCIA"><div class="column-header"><h3>CONFERÊNCIA</h3> <span class="count" id="c-CONFERENCIA">0</span></div><div class="cards-container"></div></div>
+        <div class="column" id="EXPEDICAO"><div class="column-header"><h3>EXPEDIÇÃO</h3> <span class="count" id="c-EXPEDICAO">0</span></div><div class="cards-container"></div></div>
+        <div class="column" id="FINALIZADO"><div class="column-header"><h3>FINALIZADO</h3> <span class="count" id="c-FINALIZADO">0</span></div><div class="cards-container"></div></div>
+    </div>
+
+    <div id="modalCadastro" class="modal"><div class="modal-content">
+        <h3>Novo Pedido</h3>
+        <select id="f-sub">
+            <option value="ARMZ 01">ARMZ 01</option><option value="ARMZ 02">ARMZ 02</option><option value="ARMZ 03">ARMZ 03</option><option value="INFLAMÁVEL">INFLAMÁVEL</option><option value="CARTÃO">CARTÃO</option>
+        </select>
+        <input type="text" id="f-dest" placeholder="LOCAL (Ex: Setor A)">
+        <input type="text" id="f-op" placeholder="NOME DO OPERADOR">
+        <input type="text" id="f-obs" placeholder="OBSERVAÇÃO">
+        <input type="file" id="f-arq">
+        <button onclick="salvarNovoPedido()" style="width:100%; padding:12px; background:#2ecc71; color:white; border:none; cursor:pointer; font-weight:bold; border-radius:5px;">SALVAR</button>
+        <button onclick="toggleModal('modalCadastro', false)" style="width:100%; margin-top:10px; background:none; border:none; cursor:pointer; color:gray;">Cancelar</button>
+    </div></div>
+
+    <div id="modalAcao" class="modal"><div class="modal-content">
+        <h3 id="acao-titulo">Atualizar</h3>
+        <input type="text" id="m-op" placeholder="OPERADOR">
+        <input type="text" id="m-obs" placeholder="OBSERVAÇÃO">
+        <button id="btn-confirmar-acao" style="width:100%; padding:12px; background:var(--pedido); color:white; border:none; cursor:pointer; font-weight:bold; border-radius:5px;">CONFIRMAR</button>
+        <button onclick="toggleModal('modalAcao', false)" style="width:100%; margin-top:10px; background:none; border:none; cursor:pointer; color:gray;">Cancelar</button>
+    </div></div>
+
+<script>
+    const colunas = ["PEDIDO", "ARMAZEM", "CONFERENCIA", "EXPEDICAO", "FINALIZADO"];
+    let cardAlvo = null;
+    let muted = false;
+
+    const sndPop = new Audio("data:audio/wav;base64,UklGRm4AAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YWoAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==");
+
+    function toggleMute() { muted = !muted; document.getElementById('btn-mute').innerText = muted ? '🔇' : '🔊'; }
+    function playSound() { if(!muted) sndPop.play(); }
+
+    function detGen(n) {
+        if(!n) return '👦';
+        let ult = n.trim().toLowerCase().slice(-1);
+        return (ult === 'a' || ult === 'y') ? '👧' : '👦';
+    }
+
+    function salvarEstado() {
+        const dados = colunas.map(id => ({
+            col: id,
+            cards: Array.from(document.getElementById(id).querySelectorAll('.card')).map(c => ({
+                id: c.id,
+                dest: c.querySelector('.dest-info-txt').innerText,
+                sub: c.getAttribute('data-sub'),
+                op: c.querySelector('.op-nome').innerText,
+                obs: c.querySelector('.obs-container').innerHTML,
+                hist: c.querySelector('.history-items').innerHTML,
+                lido: c.querySelector('.visto-check').checked,
+                arq: c.querySelector('.doc-link').getAttribute('href')
+            }))
+        }));
+        localStorage.setItem('SEMAT_V12_DATABASE', JSON.stringify(dados));
+    }
+
+    function criarCardHTML(d) {
+        const div = document.createElement('div');
+        div.className = `card ${d.lido ? 'lido' : ''}`;
+        div.id = d.id || 'c' + Date.now();
+        div.setAttribute('data-sub', d.sub);
+        div.draggable = true;
+        div.ondragstart = (e) => e.dataTransfer.setData("text", e.target.id);
+
+        div.innerHTML = `
+            <button class="btn-delete" onclick="excluirCard('${div.id}')">✖</button>
+            <div class="card-dest-row">
+                <span class="dest-info">📍 <span class="dest-info-txt">${d.dest}</span></span>
+                <span class="sub-tag">${d.sub}</span>
+            </div>
+            <div class="card-op-row">
+                <span class="avatar">${detGen(d.op)}</span>
+                <span class="op-nome">${d.op}</span>
+                <span class="edit-link" onclick="abrirEdicao('${div.id}')">✏️</span>
+            </div>
+            <div class="obs-container">${d.obs}</div>
+            <a href="${d.arq || '#'}" class="doc-link" target="_blank">📄 PEDIDO DE MATERIAL</a>
+            <div style="font-size:10px; font-weight:bold;">
+                <input type="checkbox" class="visto-check" ${d.lido ? 'checked' : ''} onchange="marcarVisto(this)"> EXECUTANDO (VISTO)
+            </div>
+            <div class="history-box"><div class="history-items">${d.hist}</div></div>
+            <div class="card-actions">
+                <button class="btn-step btn-back" onclick="abrirAvanco('${div.id}', -1)">⬅ VOLTAR</button>
+                <button class="btn-step btn-next" onclick="abrirAvanco('${div.id}', 1)">AVANÇAR ➔</button>
+            </div>
+        `;
+        return div;
+    }
+
+    async function salvarNovoPedido() {
+        const op = document.getElementById('f-op').value;
+        const dest = document.getElementById('f-dest').value;
+        if(!op || !dest) return alert("Preencha Operador e Local!");
+
+        let url = "#";
+        const arq = document.getElementById('f-arq').files;
+        if(arq.length > 0) url = await new Promise(r => { const rd = new FileReader(); rd.onload = () => r(rd.result); rd.readAsDataURL(arq[0]); });
+
+        const obsR = document.getElementById('f-obs').value;
+        const obs = obsR.toUpperCase().includes("URGENTE") ? `<span class="urgente">${obsR}</span>` : obsR;
+        const card = criarCardHTML({
+            dest: dest, sub: document.getElementById('f-sub').value, op: op,
+            obs: obs ? `• ${obs}` : '', hist: `<div>Criado: ${new Date().toLocaleTimeString()}</div>`,
+            lido: false, arq: url
+        });
+        document.getElementById('PEDIDO').querySelector('.cards-container').appendChild(card);
+        playSound(); toggleModal('modalCadastro', false); atualizarContadores(); salvarEstado();
+    }
+
+    function abrirEdicao(id) {
+        cardAlvo = document.getElementById(id);
+        document.getElementById('acao-titulo').innerText = "Editar Cadastro";
+        document.getElementById('m-op').value = cardAlvo.querySelector('.op-nome').innerText;
+        document.getElementById('m-obs').value = "";
+        toggleModal('modalAcao', true);
+        document.getElementById('btn-confirmar-acao').onclick = () => confirmarAcao(0);
+    }
+
+    function abrirAvanco(id, direcao) {
+        cardAlvo = document.getElementById(id);
+        const colId = cardAlvo.closest('.column').id;
+        const proxIdx = colunas.indexOf(colId) + direcao;
+        if(proxIdx < 0 || proxIdx >= colunas.length) return alert("Movimento inválido!");
+        document.getElementById('acao-titulo').innerText = `Mover para ${colunas[proxIdx]}`;
+        document.getElementById('m-op').value = ""; document.getElementById('m-obs').value = "";
+        toggleModal('modalAcao', true);
+        document.getElementById('btn-confirmar-acao').onclick = () => confirmarAcao(colunas[proxIdx]);
+    }
+
+    function confirmarAcao(proxColId) {
+        const nOp = document.getElementById('m-op').value;
+        const nObsR = document.getElementById('m-obs').value;
+        if(!nOp && proxColId !== 0) return alert("Informe o operador!");
+
+        if(nOp) {
+            cardAlvo.querySelector('.op-nome').innerText = nOp;
+            cardAlvo.querySelector('.avatar').innerText = detGen(nOp);
+        }
+        if(nObsR) {
+            const nObs = nObsR.toUpperCase().includes("URGENTE") ? `<span class="urgente">${nObsR}</span>` : nObsR;
+            cardAlvo.querySelector('.obs-container').innerHTML += `<br>• ${nObs}`;
+        }
+        
+        if(proxColId !== 0) {
+            cardAlvo.querySelector('.history-items').innerHTML += `<div>➔ ${proxColId} (${new Date().toLocaleTimeString()})</div>`;
+            cardAlvo.querySelector('.visto-check').checked = false;
+            cardAlvo.classList.remove('lido');
+            document.getElementById(proxColId).querySelector('.cards-container').appendChild(cardAlvo);
+            playSound();
+        }
+        toggleModal('modalAcao', false); atualizarContadores(); salvarEstado();
+    }
+
+    function marcarVisto(input) { input.closest('.card').classList.toggle('lido', input.checked); playSound(); salvarEstado(); }
+    function excluirCard(id) { if(confirm("Excluir?")) { document.getElementById(id).remove(); atualizarContadores(); salvarEstado(); } }
+    function toggleModal(id, s) { document.getElementById(id).style.display = s ? 'block' : 'none'; }
+    function atualizarContadores() { colunas.forEach(id => { document.getElementById('c-' + id).innerText = document.getElementById(id).querySelectorAll('.card').length; }); }
+
+    window.onload = () => {
+        document.getElementById('main-title').innerText = `PEDIDOS DE MATERIAL SEMAT - ${new Date().toLocaleDateString('pt-BR')}`;
+        const s = localStorage.getItem('SEMAT_V12_DATABASE');
+        if(s) JSON.parse(s).forEach(col => {
+            const container = document.getElementById(col.col).querySelector('.cards-container');
+            col.cards.forEach(card => container.appendChild(criarCardHTML(card)));
+        });
+        atualizarContadores();
+    };
+
+    function exportarRelatorio() {
+        const dados = localStorage.getItem('SEMAT_V12_DATABASE');
+        if(!dados) return alert("Sem dados!");
+        const blob = new Blob([dados], {type: "application/json"});
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `relatorio_semat.json`;
+        a.click();
+    }
+</script>
+</body>
+</html>
